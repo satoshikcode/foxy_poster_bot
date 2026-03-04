@@ -7,7 +7,6 @@ DB_PATH = "bot_data.db"
 
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
-        # Channels table
         await db.execute('''
             CREATE TABLE IF NOT EXISTS channels (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -18,17 +17,14 @@ async def init_db():
                 time_end TEXT
             )
         ''')
-        # Global Settings table
         await db.execute('''
             CREATE TABLE IF NOT EXISTS global_settings (
                 key TEXT PRIMARY KEY,
                 value TEXT
             )
         ''')
-        # Force default settings if not exists
         await db.execute("INSERT OR IGNORE INTO global_settings (key, value) VALUES ('time_start', '10:00')")
         await db.execute("INSERT OR IGNORE INTO global_settings (key, value) VALUES ('time_end', '20:00')")
-        # Texts table
         await db.execute('''
             CREATE TABLE IF NOT EXISTS texts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -36,7 +32,6 @@ async def init_db():
                 is_used BOOLEAN DEFAULT 0
             )
         ''')
-        # Media table
         await db.execute('''
             CREATE TABLE IF NOT EXISTS media (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -45,7 +40,6 @@ async def init_db():
                 is_used BOOLEAN DEFAULT 0
             )
         ''')
-        # Logs table
         await db.execute('''
             CREATE TABLE IF NOT EXISTS logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,7 +54,6 @@ async def init_db():
         except aiosqlite.OperationalError:
             pass
         await db.commit()
-        logger.info("Database initialized.")
 
 async def add_channel(channel_id: int, name: str):
     async with aiosqlite.connect(DB_PATH) as db:
@@ -100,15 +93,10 @@ async def update_all_channel_times(time_start: str, time_end: str):
 
 async def add_text(content: str):
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("DELETE FROM texts")  # Only one active text at a time
+        await db.execute("DELETE FROM texts")
         await db.execute("INSERT INTO texts (content) VALUES (?)", (content,))
         await db.commit()
 
-async def add_media(file_id: str, caption: str = ""):
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("DELETE FROM media")  # Only one active media at a time
-        await db.execute("INSERT INTO media (file_id, caption) VALUES (?, ?)", (file_id, caption))
-        await db.commit()
 
 async def get_text():
     async with aiosqlite.connect(DB_PATH) as db:
@@ -116,10 +104,10 @@ async def get_text():
         async with db.execute("SELECT id, content FROM texts LIMIT 1") as cursor:
             return await cursor.fetchone()
 
-async def get_media():
+async def get_caption():
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        async with db.execute("SELECT id, file_id, caption FROM media LIMIT 1") as cursor:
+        async with db.execute("SELECT id, caption FROM media LIMIT 1") as cursor:
             return await cursor.fetchone()
 
 async def log_post(channel_id: int, post_type: str, scheduled_time: str):
@@ -189,7 +177,6 @@ async def get_due_posts():
             return due
 
 async def get_channel_stats():
-    # Returns a list of dicts with channel_name, next_text_time, next_media_time
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute('''
             SELECT c.name,
